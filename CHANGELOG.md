@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Switched the Release workflow to npm trusted publishing (OIDC) instead of `NPM_TOKEN`, added `workflow_dispatch` `tag` / `dry_run` inputs to republish existing tags safely, and documented per-package trusted publisher setup in `CONTRIBUTING.md`.
+
 ## [1.2.0] - 2026-11-23
 
 Hardening release: bounded resources across MCP, hooks, traces and runtime history, plus several bug fixes.

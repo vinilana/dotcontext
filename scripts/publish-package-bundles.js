@@ -47,7 +47,12 @@ function publishBundle(packageName, slug, version) {
   const args = ['publish', '--access', 'public'];
   if (process.env.DRY_RUN === '1') {
     args.push('--dry-run');
-  } else if (process.env.NPM_PROVENANCE === '1') {
+  } else if (
+    process.env.NODE_AUTH_TOKEN &&
+    process.env.NPM_PROVENANCE === '1' &&
+    process.env.GITHUB_ACTIONS !== 'true'
+  ) {
+    // Local/manual token publish only; GitHub Actions uses npm trusted publishing (OIDC provenance).
     args.push('--provenance');
   }
 
@@ -60,6 +65,23 @@ function publishBundle(packageName, slug, version) {
   return 'published';
 }
 
+function assertPublishReady(env) {
+  if (env.DRY_RUN === '1') {
+    return true;
+  }
+  if (env.GITHUB_ACTIONS === 'true') {
+    return true;
+  }
+  if (env.NODE_AUTH_TOKEN) {
+    return true;
+  }
+  console.error(
+    'Real publish requires GitHub Actions (npm trusted publishing) or NODE_AUTH_TOKEN for a local manual fallback.'
+  );
+  console.error('Use DRY_RUN=1 to validate bundles without publishing.');
+  return false;
+}
+
 function main() {
   const version = process.argv[2];
   if (!version) {
@@ -67,10 +89,7 @@ function main() {
     process.exit(1);
   }
 
-  if (!process.env.DRY_RUN && !process.env.NODE_AUTH_TOKEN) {
-    console.error(
-      'NODE_AUTH_TOKEN is not set. Configure the NPM_TOKEN repository secret for publish steps.'
-    );
+  if (!assertPublishReady(process.env)) {
     process.exit(1);
   }
 
@@ -88,4 +107,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { packages, publishBundle, viewPublishedVersion };
+module.exports = { packages, publishBundle, viewPublishedVersion, assertPublishReady };

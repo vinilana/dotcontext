@@ -106,21 +106,29 @@ This runs `build:packages`, `smoke:packages`, and copies bundles to `.release/re
 
 ### Automated release (preferred)
 
-Pushing a tag that matches the root version (for example `v1.2.0` when `package.json` is `1.2.0`) runs [`.github/workflows/release.yml`](./.github/workflows/release.yml). The workflow:
+Pushing a tag that matches the root version (for example `v1.2.0` when `package.json` is `1.2.0`) runs [`.github/workflows/release.yml`](./.github/workflows/release.yml) on GitHub-hosted `ubuntu-latest` runners. The workflow:
 
 1. Builds and smoke-tests all five bundles.
 2. Asserts the tag matches `package.json` and every bundle version under `.release/packages/`.
-3. Publishes `@dotcontext/harness`, `@dotcontext/cli`, `@dotcontext/mcp`, `@dotcontext/integrations`, and `@dotcontext/pi` in dependency order using the `NPM_TOKEN` secret.
+3. Publishes `@dotcontext/harness`, `@dotcontext/cli`, `@dotcontext/mcp`, `@dotcontext/integrations`, and `@dotcontext/pi` in dependency order via [npm trusted publishing](https://docs.npmjs.com/trusted-publishers) (GitHub Actions OIDC; no `NPM_TOKEN` or `NODE_AUTH_TOKEN`).
 4. Skips any package version that is already on npm so reruns stay safe.
 5. Opens a GitHub Release for the tag with notes from the matching `CHANGELOG.md` section.
 
-`workflow_dispatch` on the same workflow performs the build, smoke, and `npm publish --dry-run` checks only; it does not publish or create a GitHub Release.
+`workflow_dispatch` defaults to **dry run** (`dry_run: true`): build, smoke, and `npm publish --dry-run` only. To publish an **existing tag** with a newer workflow (for example after enabling trusted publishing), run **Release** manually with `tag` set to `v1.2.0` and `dry_run` **false**. That checks out the tag, verifies versions, publishes missing packages, and creates the GitHub Release if it does not exist.
 
 Repository setup (maintainers):
 
-- Store an npm **Automation** token with publish access to the `@dotcontext` scope in the `NPM_TOKEN` Actions secret, **or** configure [npm Trusted Publishers](https://docs.npmjs.com/trusted-publishers) for each package to trust `vinilana/dotcontext` and this workflow file.
-- Prefer Trusted Publishers together with `--provenance` (the workflow enables provenance on tag pushes). If provenance must be disabled temporarily, set job env `NPM_PROVENANCE: '0'`.
-- `npm publish --dry-run` does not prove registry auth; rely on the real publish step (or a manual token check) before tagging.
+Configure **Trusted publishing** on [npmjs.com](https://www.npmjs.com/) for **each** published package (`@dotcontext/harness`, `@dotcontext/cli`, `@dotcontext/mcp`, `@dotcontext/integrations`, `@dotcontext/pi`):
+
+| Field | Value |
+| --- | --- |
+| Provider | GitHub Actions |
+| Repository owner | `vinilana` |
+| Repository name | `dotcontext` |
+| Workflow filename | `release.yml` |
+| Environment name | *(leave empty — the workflow does not use a GitHub `environment`)* |
+
+The workflow requests `id-token: write`, uses Node 24.x with `registry-url: https://registry.npmjs.org`, and upgrades to npm ≥ 11.5.1 so OIDC publish and provenance work. `npm publish --dry-run` does not use OIDC; a real publish step (tag push or `workflow_dispatch` with `dry_run: false`) is the auth check.
 
 ### Manual publish (fallback)
 
